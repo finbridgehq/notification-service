@@ -174,6 +174,25 @@ Patrones aplicados:
 
 El HMAC hace que nadie pueda adivinar el topic de otro usuario a partir de su id. **Cambiar `PUSH_TOPIC_SECRET` deja a todos los dispositivos fuera de su topic**: tendrían que volver a registrarse.
 
+### Configurar Firebase
+
+El proyecto de desarrollo es `vankoo-ce618`. Para usarlo:
+
+1. **Credenciales del servidor**: en la consola de Firebase, *Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada*. Cada persona genera su propia clave de la misma cuenta de servicio (`firebase-adminsdk-…`); las claves heredan los roles de la cuenta. El JSON **nunca** va al repo: sus valores van en `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL` y `FIREBASE_PRIVATE_KEY` (con los saltos de línea escritos como `\n`).
+2. **Rol en Google Cloud IAM** (una vez por proyecto, ya hecho en `vankoo-ce618`): la cuenta de servicio que crea Firebase **puede enviar pushes pero no suscribir dispositivos a topics**. Hay que darle el rol **Firebase Cloud Messaging API Admin** (`roles/firebasecloudmessaging.admin`) en https://console.cloud.google.com/iam-admin/iam, porque es el que trae `cloudmessaging.topicSubscriptions.create` y `.delete`.
+   - Ojo con el nombre: "Firebase Cloud Messaging **Admin**" (`roles/firebasenotifications.admin`) es un rol antiguo y **no** sirve.
+   - Cualquier proyecto nuevo (producción, otro de pruebas) necesita este paso.
+3. **La app móvil** necesita su `google-services.json` del mismo proyecto (ver el README de `vankoo-investor-mobile`).
+
+Cómo leer los errores de Firebase en el log:
+
+| En el log | Qué significa | Respuesta de la API |
+|---|---|---|
+| `warn` "Firebase rechazó el token" con `messaging/invalid-registration-token` | El token es falso, caducó o es de otro proyecto de Firebase | `400 DEVICE_TOKEN_REJECTED` |
+| `error` "Firebase no dejó suscribir" con `messaging/authentication-error` | A la cuenta de servicio le falta el rol del paso 2; el log lo indica en `hint` | `502` |
+
+Una suscripción recién creada tarda unos segundos en propagarse: un push enviado justo después de registrarse puede no llegar.
+
 ### Eventos que se notifican
 
 Consumer group `notification-delivery-v1`.
@@ -222,7 +241,7 @@ La imagen y la configuración ya están listas: `Dockerfile` de dos etapas (usua
    - `vankoo-notification-service`, ingress interno en el puerto `3001`.
    - Probes: `startup` y `readiness` en `/health/ready`, `liveness` en `/health/live`.
    - `lifecycle { ignore_changes = [template[0].container[0].image] }`.
-2. **Secretos**: `PUSH_TOPIC_SECRET`, `FIREBASE_*`, `SMTP_*`.
+2. **Secretos**: `PUSH_TOPIC_SECRET`, `FIREBASE_*`, `SMTP_*`. Si el despliegue usa otro proyecto de Firebase, su cuenta de servicio necesita el rol **Firebase Cloud Messaging API Admin** (ver [Configurar Firebase](#configurar-firebase)).
 3. **Variables**:
    - `NODE_ENV=production`, `EUREKA_ENABLED=false`, `PUSH_PROVIDER=firebase`, `EMAIL_PROVIDER=smtp`.
    - `PROFILE_SERVICE_URL=http://vankoo-profile-service`, `WEB_APP_URL=<URL del web>`.
