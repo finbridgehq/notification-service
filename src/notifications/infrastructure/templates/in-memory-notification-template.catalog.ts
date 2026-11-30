@@ -168,6 +168,18 @@ const TEMPLATES: Record<NotificationType, NotificationTemplate> = {
       webPath: '/',
     }),
   },
+  [NotificationType.INVESTMENT_CONFIRMED]: {
+    name: 'Inversión realizada',
+    description:
+      'Investment registró la participación que compró el inversionista',
+    audience: NotificationAudience.INVESTOR,
+    sourceEvent: 'investment.auction-lifecycle.v1 · PartitionAdded',
+    dataKeys: ['auctionId', 'partitionId'],
+    render: (v, f) => ({
+      title: 'Inversión realizada',
+      body: `Tu inversión de ${f.money(v.addedAmount, v.currency)} quedó registrada.\nLa subasta ya lleva ${f.money(v.currentFunding, v.currency)} financiados.`,
+    }),
+  },
   [NotificationType.DEPOSIT_SUCCEEDED]: {
     name: 'Recarga acreditada',
     description: 'Finance confirmó la recarga de la billetera',

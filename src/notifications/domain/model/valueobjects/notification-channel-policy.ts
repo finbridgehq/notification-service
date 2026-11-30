@@ -22,6 +22,7 @@ const CHANNELS_BY_TYPE: Record<
   [NotificationType.INVOICE_RECEIVED]: [EMAIL],
   [NotificationType.INVOICE_REJECTED]: [EMAIL],
   [NotificationType.AUCTION_PUBLISHED]: [EMAIL],
+  [NotificationType.INVESTMENT_CONFIRMED]: [PUSH],
   [NotificationType.DEPOSIT_SUCCEEDED]: [PUSH],
   [NotificationType.DEPOSIT_FAILED]: [PUSH],
   [NotificationType.DEPOSIT_CANCELLED]: [PUSH],

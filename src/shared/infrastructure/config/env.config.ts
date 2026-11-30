@@ -27,6 +27,13 @@ const envSchema = z
     INSTANCE_HOSTNAME: z.string().min(1).default('localhost'),
     WEB_APP_URL: z.url().default('http://localhost:5173'),
 
+    // URLs que muestra Scalar en "Server". Son las que usa el navegador, así que deben ser
+    // accesibles desde fuera (como documentation.gateway-url y server-url en IAM).
+    DOCUMENTATION_GATEWAY_URL: z
+      .url()
+      .default('http://localhost:8080/notification'),
+    DOCUMENTATION_SERVER_URL: z.url().optional(),
+
     EUREKA_ENABLED: flag(true),
     EUREKA_HOST: z.string().min(1).default('localhost'),
     EUREKA_PORT: z.coerce.number().int().positive().default(8761),
@@ -55,12 +62,13 @@ const envSchema = z
     FIREBASE_CLIENT_EMAIL: optionalText,
     FIREBASE_PRIVATE_KEY: optionalText,
 
-    EMAIL_PROVIDER: z.enum(['logging', 'smtp']).default('logging'),
+    EMAIL_PROVIDER: z.enum(['logging', 'smtp', 'acs']).default('logging'),
     SMTP_HOST: z.string().min(1).default('localhost'),
     SMTP_PORT: z.coerce.number().int().positive().default(1025),
     SMTP_SECURE: flag(false),
     SMTP_USER: optionalText,
     SMTP_PASSWORD: optionalText,
+    ACS_CONNECTION_STRING: optionalText,
     MAIL_FROM: z.string().min(1).default('Vankoo <no-reply@vankoo.local>'),
 
     PROFILE_SERVICE_URL: z.url().optional(),
@@ -103,6 +111,13 @@ const envSchema = z
         message: 'Es obligatorio si se define KAFKA_SASL_MECHANISM',
       });
     }
+    if (env.EMAIL_PROVIDER === 'acs' && !env.ACS_CONNECTION_STRING) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ACS_CONNECTION_STRING'],
+        message: 'Es obligatoria si EMAIL_PROVIDER=acs',
+      });
+    }
     const firebaseKeys = [
       env.FIREBASE_PROJECT_ID,
       env.FIREBASE_CLIENT_EMAIL,
@@ -129,6 +144,7 @@ export interface AppConfig {
   logLevel: string;
   instanceHostname: string;
   webAppUrl: string;
+  documentation: { gatewayUrl: string; serverUrl: string };
   eureka: { enabled: boolean; host: string; port: number };
   kafka: {
     enabled: boolean;
@@ -152,13 +168,14 @@ export interface AppConfig {
     firebase?: { projectId: string; clientEmail: string; privateKey: string };
   };
   email: {
-    provider: 'logging' | 'smtp';
+    provider: 'logging' | 'smtp' | 'acs';
     host: string;
     port: number;
     secure: boolean;
     user?: string;
     password?: string;
     from: string;
+    acs?: AcsEmailConfig;
   };
   profileService: { url?: string; appId: string; timeoutMs: number };
   idempotency: { cacheSize: number; ttlMs: number };
@@ -185,6 +202,12 @@ export function loadAppConfig(
     logLevel: env.LOG_LEVEL,
     instanceHostname: env.INSTANCE_HOSTNAME,
     webAppUrl: env.WEB_APP_URL.replace(/\/+$/, ''),
+    documentation: {
+      gatewayUrl: env.DOCUMENTATION_GATEWAY_URL.replace(/\/+$/, ''),
+      serverUrl: (
+        env.DOCUMENTATION_SERVER_URL ?? `http://localhost:${env.PORT}`
+      ).replace(/\/+$/, ''),
+    },
     eureka: {
       enabled: env.EUREKA_ENABLED,
       host: env.EUREKA_HOST,
@@ -236,6 +259,9 @@ export function loadAppConfig(
       user: env.SMTP_USER,
       password: env.SMTP_PASSWORD,
       from: env.MAIL_FROM,
+      acs: env.ACS_CONNECTION_STRING
+        ? parseAcsConnectionString(env.ACS_CONNECTION_STRING)
+        : undefined,
     },
     profileService: {
       url: env.PROFILE_SERVICE_URL?.replace(/\/+$/, ''),
@@ -247,4 +273,36 @@ export function loadAppConfig(
       ttlMs: env.IDEMPOTENCY_TTL_MS,
     },
   };
+}
+
+/** Endpoint y clave de Azure Communication Services. */
+export interface AcsEmailConfig {
+  /** p. ej. https://vankoo-acs.unitedstates.communication.azure.com */
+  endpoint: string;
+  /** Clave de acceso en base64, tal como viene en la cadena de conexión. */
+  accessKey: string;
+}
+
+/** Lee «endpoint=https://…;accesskey=…» (la cadena de conexión del portal o de Terraform). */
+export function parseAcsConnectionString(value: string): AcsEmailConfig {
+  const parts = new Map(
+    value
+      .split(';')
+      .filter(Boolean)
+      .map((part) => {
+        const index = part.indexOf('=');
+        return [
+          part.slice(0, index).trim().toLowerCase(),
+          part.slice(index + 1).trim(),
+        ] as const;
+      }),
+  );
+  const endpoint = parts.get('endpoint');
+  const accessKey = parts.get('accesskey');
+  if (!endpoint || !accessKey) {
+    throw new Error(
+      'La cadena de conexión de ACS necesita endpoint y accesskey',
+    );
+  }
+  return { endpoint, accessKey };
 }

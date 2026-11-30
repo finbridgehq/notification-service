@@ -172,3 +172,20 @@ export const invoiceEligibleForFundingEvent = {
   Currency: 'PEN',
   TotalAmount: 10000.5,
 };
+
+/** Igual que el ejemplo partition-added.json de vankoo-investment-service (desde la #29). */
+export const partitionAddedEvent = {
+  eventId: '10000000-0000-4000-8000-000000000003',
+  eventType: 'PartitionAdded',
+  schemaVersion: 1,
+  aggregateId: '20000000-0000-4000-8000-000000000001',
+  sequence: 3,
+  occurredAt: '2026-09-15T14:00:00Z',
+  data: {
+    partitionId: '50000000-0000-4000-8000-000000000001',
+    investorId: INVESTOR_USER_ID,
+    addedAmount: 4000.0,
+    currency: 'PEN',
+    currentFunding: 4000.0,
+  },
+};
