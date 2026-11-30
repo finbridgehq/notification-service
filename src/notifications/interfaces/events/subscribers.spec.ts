@@ -3,6 +3,7 @@ import {
   INVESTOR_USER_ID,
   MYPE_USER_ID,
   auctionPublishedEvent,
+  partitionAddedEvent,
   auctionRejectedEvent,
   companyKycStatusChangedEvent,
   companyVerificationIssuedEvent,
@@ -277,9 +278,34 @@ describe('AuctionLifecycleSubscriber', () => {
     });
   });
 
+  it('avisa al inversionista que su inversión quedó registrada', async () => {
+    const { subscriber, sentCommand } = setUp(AuctionLifecycleSubscriber);
+    await subscriber.handle(message(subscriber.topic, partitionAddedEvent));
+    expect(sentCommand()).toMatchObject({
+      sourceEventKey: partitionAddedEvent.eventId,
+      type: NotificationType.INVESTMENT_CONFIRMED,
+      recipientId: INVESTOR_USER_ID,
+      channels: [NotificationChannel.PUSH],
+      variables: {
+        auctionId: partitionAddedEvent.aggregateId,
+        partitionId: partitionAddedEvent.data.partitionId,
+        addedAmount: 4000,
+        currency: 'PEN',
+        currentFunding: 4000,
+      },
+    });
+  });
+
   it.each([
     [
-      'PartitionAdded (no trae investorId)',
+      'un PartitionAdded anterior a investment#29 (sin investorId)',
+      {
+        ...partitionAddedEvent,
+        data: { ...partitionAddedEvent.data, investorId: undefined },
+      },
+    ],
+    [
+      'un PartitionAdded inválido',
       { ...auctionPublishedEvent, eventType: 'PartitionAdded' },
     ],
     [

@@ -18,6 +18,7 @@ describe('IntegrationEventEnvelopeNormalizer', () => {
       eventType: 'AuctionPublished',
       schemaVersion: 1,
       occurredAt: auctionPublishedEvent.occurredAt,
+      aggregateId: auctionPublishedEvent.aggregateId,
       data: auctionPublishedEvent.data,
     });
   });

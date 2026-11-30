@@ -4,6 +4,7 @@ import { NotificationType } from '../../../domain/model/valueobjects/notificatio
 import type {
   AuctionPublishedEvent,
   AuctionRejectedEvent,
+  PartitionAddedEvent,
 } from '../../acl/upstream-contracts/investment-events.contract';
 
 /** @author LiquiLabs */
@@ -38,6 +39,28 @@ export class SendNotificationCommandFromInvestmentEventAssembler {
         targetAmount: event.targetAmount,
         currency: event.currency,
         expiresAt: event.expiresAt,
+      },
+    );
+  }
+
+  public static toCommandFromPartitionAdded(
+    eventId: string,
+    auctionId: string,
+    investorId: string,
+    event: PartitionAddedEvent,
+  ): SendNotificationCommand {
+    const type = NotificationType.INVESTMENT_CONFIRMED;
+    return new SendNotificationCommand(
+      eventId,
+      type,
+      investorId,
+      NotificationChannelPolicy.channelsFor(type),
+      {
+        auctionId,
+        partitionId: event.partitionId,
+        addedAmount: event.addedAmount,
+        currency: event.currency,
+        currentFunding: event.currentFunding,
       },
     );
   }

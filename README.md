@@ -243,6 +243,7 @@ Consumer group `notification-delivery-v1`.
 | `risk.green-certifications.v1` | `GreenCertificationIssued` | `GREEN_CERTIFICATION_GRANTED` / `_DENIED` | Mype | Email (ACL Profile) |
 | `invoicing.invoice-eligible-for-funding` | `InvoiceEligibleForFunding` | `INVOICE_RECEIVED` | Mype | Email (ACL Profile) |
 | `investment.auction-lifecycle.v1` | `AuctionRejected` / `AuctionPublished` | `INVOICE_REJECTED` / `AUCTION_PUBLISHED` | Mype | Email (ACL Profile) |
+| `investment.auction-lifecycle.v1` | `PartitionAdded` (con `investorId`, desde vankoo-investment-service#29) | `INVESTMENT_CONFIRMED` | Inversionista | Push |
 | `vankoo.finance.events.v1` | `DepositSucceeded/Failed/CancelledEvent` (tipo en la cabecera `event-type`) | `DEPOSIT_*` | Inversionista | Push |
 
 Para no avisar dos veces lo mismo, la decisión KYC de una empresa se notifica solo con `CompanyKycStatusChanged`: no con el `KycVerified` legacy ni con el `VERIFIED`/`REJECTED` de Risk.
@@ -256,7 +257,8 @@ Para no avisar dos veces lo mismo, la decisión KYC de una empresa se notifica s
 ### Limitaciones conocidas
 
 - **La idempotencia es en memoria**: tras un reinicio, un evento que se vuelva a leer puede notificarse otra vez. Kafka entrega al menos una vez y el grupo confirma offsets, así que solo pasa con mensajes que estaban en vuelo.
-- **No se notifica a los inversionistas sobre subastas** (`PartitionAdded`, `AuctionFullyFunded`, `AuctionExpired`, `AuctionCancelled`, `AuctionClosed`): Investment no publica sus `investorId`. Haría falta que los publique o consultarlo por REST.
+- **La «inversión realizada» sí se notifica** (`PartitionAdded`): desde vankoo-investment-service#29 el evento trae el `investorId`; los `PartitionAdded` anteriores no lo traen y se ignoran.
+- **El resto de eventos de subasta no se notifican a los inversionistas** (`AuctionFullyFunded`, `AuctionExpired`, `AuctionCancelled`, `AuctionClosed`): no dicen qué inversionistas participan. Haría falta que Investment los publique o consultarlos por REST.
 - **Sin historial in-app ni preferencias por usuario** (la campanita del web): requieren base de datos.
 - **Sin push web ni SMS**. Twilio sería el proveedor de SMS/WhatsApp, pero ningún evento trae el teléfono del usuario.
 - Las cabeceras `X-User-Id` se confían porque el ingress es interno: el servicio no debe exponerse fuera del gateway.
