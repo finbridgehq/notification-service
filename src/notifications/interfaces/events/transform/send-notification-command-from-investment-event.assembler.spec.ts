@@ -51,4 +51,32 @@ describe('SendNotificationCommandFromInvestmentEventAssembler', () => {
       reason: 'El pagador no figura en el padrón',
     });
   });
+
+  it('turns PartitionAdded into a push confirmation to the investor who bought the share', () => {
+    const command =
+      SendNotificationCommandFromInvestmentEventAssembler.toCommandFromPartitionAdded(
+        'event-3',
+        'auction-3',
+        'investor-1',
+        {
+          partitionId: 'partition-1',
+          investorId: 'investor-1',
+          addedAmount: 2500,
+          currency: 'USD',
+          currentFunding: 12500,
+        },
+      );
+
+    expect(command.sourceEventKey).toBe('event-3');
+    expect(command.type).toBe(NotificationType.INVESTMENT_CONFIRMED);
+    expect(command.recipientId).toBe('investor-1');
+    expect(command.channels).toEqual([NotificationChannel.PUSH]);
+    expect(command.variables).toEqual({
+      auctionId: 'auction-3',
+      partitionId: 'partition-1',
+      addedAmount: 2500,
+      currency: 'USD',
+      currentFunding: 12500,
+    });
+  });
 });
