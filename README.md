@@ -47,8 +47,9 @@ Todas se validan al arrancar ([env.config.ts](src/shared/infrastructure/config/e
 | `PUSH_PROVIDER` | `logging` | `logging` (escribe el push en el log) o `firebase` |
 | `PUSH_TOPIC_SECRET` | secreto de desarrollo | Deriva el topic de FCM de cada usuario |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | — | Cuenta de servicio (o `GOOGLE_APPLICATION_CREDENTIALS`) |
-| `EMAIL_PROVIDER` | `logging` | `logging` o `smtp` |
+| `EMAIL_PROVIDER` | `logging` | `logging`, `smtp` o `acs` (Azure Communication Services por su API REST) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Mailpit local | Servidor SMTP |
+| `ACS_CONNECTION_STRING` | — | Con `EMAIL_PROVIDER=acs`: `endpoint=https://…;accesskey=…` del recurso de Communication Services. `MAIL_FROM` debe ser el remitente de su dominio (`DoNotReply@….azurecomm.net`) |
 | `PROFILE_SERVICE_URL` | — | Si está, se usa en vez de buscar Profile en Eureka |
 | `PROFILE_SERVICE_APP_ID` / `PROFILE_SERVICE_TIMEOUT_MS` | `profile-service` / `3000` | ACL hacia Profile |
 | `IDEMPOTENCY_CACHE_SIZE` / `IDEMPOTENCY_TTL_MS` | `10000` / 24 h | Memoria de eventos ya notificados |
@@ -58,7 +59,7 @@ Todas se validan al arrancar ([env.config.ts](src/shared/infrastructure/config/e
 | | Local (`pnpm start:dev` o Docker) | Desplegado (Azure Container Apps) |
 |---|---|---|
 | Push | `PUSH_PROVIDER=logging`: FCM no tiene emulador | `firebase` + cuenta de servicio en secretos |
-| Email | Mailpit (`smtp`, `mailpit:1025`), UI en http://localhost:8025 | Proveedor SMTP real (Azure Communication Services, SendGrid…) |
+| Email | Mailpit (`smtp`, `mailpit:1025`), UI en http://localhost:8025 | Azure Communication Services (`acs`), o cualquier SMTP real |
 | Eureka | `EUREKA_ENABLED=true` | `false`: los servicios se llaman por el DNS del entorno |
 | Profile | Se resuelve en Eureka | `PROFILE_SERVICE_URL=http://vankoo-profile-service` |
 | Kafka | `kafka-broker:9094`, PLAINTEXT | `KAFKA_SSL=true` + SASL, o `KAFKA_ENABLED=false` hasta la fase 2 |

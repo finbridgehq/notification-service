@@ -16,6 +16,7 @@ import type { INotificationCommandService } from './notifications/domain/service
 import type { INotificationQueryService } from './notifications/domain/services/notification-query.service';
 import type { IPushNotificationSender } from './notifications/domain/services/push-notification-sender';
 import { HttpProfileContactClient } from './notifications/infrastructure/acl/http-profile-contact.client';
+import { AcsEmailSender } from './notifications/infrastructure/email/acs-email.sender';
 import { LoggingEmailSender } from './notifications/infrastructure/email/logging-email.sender';
 import { SmtpEmailSender } from './notifications/infrastructure/email/smtp-email.sender';
 import { InMemoryProcessedEventRegistry } from './notifications/infrastructure/idempotency/in-memory-processed-event.registry';
@@ -93,7 +94,7 @@ export interface Container {
  * @summary Composition root: crea cada pieza y le inyecta sus dependencias por constructor.
  *
  * Aquí, y solo aquí, se elige cada adaptador según la configuración: logging o Firebase
- * para el push, logging o SMTP para el email, Eureka o una URL fija para Profile, y si se
+ * para el push, logging, SMTP o Azure Communication Services para el email, Eureka o una URL fija para Profile, y si se
  * consume Kafka o no.
  */
 export function buildContainer(
@@ -134,13 +135,21 @@ export function buildContainer(
   }
 
   // --- Email ---
-  const emailSender: IEmailSender =
-    config.email.provider === 'smtp'
-      ? new SmtpEmailSender(
-          clients.smtpTransport(config.email),
-          config.email.from,
-        )
-      : new LoggingEmailSender(logger);
+  let emailSender: IEmailSender;
+  if (config.email.provider === 'smtp') {
+    emailSender = new SmtpEmailSender(
+      clients.smtpTransport(config.email),
+      config.email.from,
+    );
+  } else if (config.email.provider === 'acs' && config.email.acs) {
+    emailSender = new AcsEmailSender(
+      clients.fetch,
+      config.email.acs,
+      config.email.from,
+    );
+  } else {
+    emailSender = new LoggingEmailSender(logger);
+  }
 
   // --- ACL hacia Profile Service ---
   const { url: profileUrl, appId: profileAppId } = config.profileService;

@@ -72,6 +72,20 @@ describe('loadAppConfig', () => {
     expect(config.profileService.url).toBe('http://vankoo-profile-service');
   });
 
+  it('configura Azure Communication Services con su cadena de conexión', () => {
+    const config = loadAppConfig({
+      EMAIL_PROVIDER: 'acs',
+      ACS_CONNECTION_STRING:
+        'endpoint=https://vankoo-acs.unitedstates.communication.azure.com/;accesskey=abc==',
+      MAIL_FROM: 'Vankoo <DoNotReply@abc.azurecomm.net>',
+    });
+    expect(config.email.provider).toBe('acs');
+    expect(config.email.acs).toEqual({
+      endpoint: 'https://vankoo-acs.unitedstates.communication.azure.com/',
+      accessKey: 'abc==',
+    });
+  });
+
   it.each([
     [
       'el secreto de desarrollo en producción',
@@ -92,6 +106,11 @@ describe('loadAppConfig', () => {
       'credenciales de Firebase incompletas',
       { FIREBASE_PROJECT_ID: 'vankoo' },
       'FIREBASE_PROJECT_ID',
+    ],
+    [
+      'ACS sin cadena de conexión',
+      { EMAIL_PROVIDER: 'acs' },
+      'ACS_CONNECTION_STRING',
     ],
     ['un booleano mal escrito', { KAFKA_ENABLED: 'yes' }, 'KAFKA_ENABLED'],
     ['un puerto que no es número', { PORT: 'abc' }, 'PORT'],
