@@ -10,11 +10,21 @@ import type { DeviceToken } from '../../domain/model/valueobjects/device-token.v
 import type { UserId } from '../../domain/model/valueobjects/user-id.vo';
 import type { IPushSubscriptionGateway } from '../../domain/services/push-subscription-gateway';
 
-/** Errores de FCM que significan "ese token no sirve", no "FCM está caído". */
+/**
+ * Errores de FCM que significan "ese token no sirve", no "FCM está caído".
+ *
+ * `authentication-error` está aquí porque la API de topics responde 403
+ * PERMISSION_DENIED "…on resource '…/registrations/<token>' (or it may not exist)"
+ * para cualquier token que no exista en el proyecto: falso, caducado o de otro proyecto
+ * de Firebase. Google no distingue "no existe" de "sin permiso" para no revelar qué
+ * recursos existen. Si alguna vez fuera de verdad un problema de permisos de la cuenta
+ * de servicio, el mensaje de Firebase queda en el log (warn).
+ */
 const REJECTED_TOKEN_CODES = new Set([
   'messaging/invalid-argument',
   'messaging/invalid-registration-token',
   'messaging/registration-token-not-registered',
+  'messaging/authentication-error',
 ]);
 
 /**
@@ -35,7 +45,7 @@ export class FirebasePushSubscriptionGateway implements IPushSubscriptionGateway
         this.topicNaming.topicFor(userId.value),
       ),
     );
-    this.check(response, 'suscribir');
+    this.check(response, 'suscribir', deviceToken);
     this.logger.info(
       { userId: userId.value, token: deviceToken.masked() },
       'Dispositivo suscrito a su topic de FCM',
@@ -49,7 +59,7 @@ export class FirebasePushSubscriptionGateway implements IPushSubscriptionGateway
         this.topicNaming.topicFor(userId.value),
       ),
     );
-    this.check(response, 'desuscribir');
+    this.check(response, 'desuscribir', deviceToken);
     this.logger.info(
       { userId: userId.value, token: deviceToken.masked() },
       'Dispositivo retirado de su topic de FCM',
@@ -70,10 +80,26 @@ export class FirebasePushSubscriptionGateway implements IPushSubscriptionGateway
     }
   }
 
-  private check(response: MessagingTopicManagementResponse, action: string) {
+  private check(
+    response: MessagingTopicManagementResponse,
+    action: string,
+    deviceToken: DeviceToken,
+  ) {
     if (response.failureCount === 0) return;
-    const code = response.errors[0]?.error.code ?? 'unknown';
+    const firebaseError = response.errors[0]?.error;
+    const code = firebaseError?.code ?? 'unknown';
     if (REJECTED_TOKEN_CODES.has(code)) {
+      this.logger.warn(
+        {
+          token: deviceToken.masked(),
+          code,
+          // El mensaje de Firebase repite el token completo: se recorta.
+          firebaseMessage: firebaseError?.message
+            ?.split(deviceToken.value)
+            .join(deviceToken.masked()),
+        },
+        `Firebase rechazó el token al ${action} el dispositivo`,
+      );
       throw new DomainError(
         'DEVICE_TOKEN_REJECTED',
         'Firebase rechazó el token del dispositivo: la app debe pedir uno nuevo',

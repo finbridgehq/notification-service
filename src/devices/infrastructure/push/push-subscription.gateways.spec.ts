@@ -48,17 +48,52 @@ describe('FirebasePushSubscriptionGateway', () => {
     );
   });
 
-  it('traduce un token rechazado por FCM a DomainError', async () => {
+  it.each([
+    'messaging/invalid-argument',
+    'messaging/invalid-registration-token',
+    'messaging/registration-token-not-registered',
+    // Lo que responde FCM de verdad a un token que no existe en el proyecto.
+    'messaging/authentication-error',
+  ])('traduce %s a DEVICE_TOKEN_REJECTED', async (code) => {
     const subject = gateway({
-      subscribeToTopic: jest
-        .fn()
-        .mockResolvedValue(
-          failure('messaging/registration-token-not-registered'),
-        ),
+      subscribeToTopic: jest.fn().mockResolvedValue(failure(code)),
     });
+    await expect(subject.subscribe(USER, TOKEN)).rejects.toMatchObject({
+      constructor: DomainError,
+      code: 'DEVICE_TOKEN_REJECTED',
+    });
+  });
+
+  it('deja en el log el mensaje de Firebase sin el token completo', async () => {
+    const logger = silentLogger();
+    const subject = new FirebasePushSubscriptionGateway(
+      {
+        subscribeToTopic: jest.fn().mockResolvedValue({
+          successCount: 0,
+          failureCount: 1,
+          errors: [
+            {
+              index: 0,
+              error: {
+                code: 'messaging/authentication-error',
+                message: `Permission denied on resource '…/registrations/${TOKEN.value}' (or it may not exist).`,
+              },
+            },
+          ],
+        }),
+      } as unknown as Messaging,
+      topicNaming,
+      logger,
+    );
+
     await expect(subject.subscribe(USER, TOKEN)).rejects.toBeInstanceOf(
       DomainError,
     );
+
+    const logged = JSON.stringify((logger.warn as jest.Mock).mock.calls);
+    expect(logged).toContain('or it may not exist');
+    expect(logged).toContain(TOKEN.masked());
+    expect(logged).not.toContain(TOKEN.value);
   });
 
   it('traduce otros fallos de FCM a ExternalServiceError', async () => {
