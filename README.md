@@ -121,7 +121,44 @@ El documento se genera a partir de los mismos schemas de zod que validan las pet
 | `GET` | `/api/v1/notification-types` | Catálogo de notificaciones: tipo, destinatario, canales y evento de origen |
 | `GET` | `/health/live`, `/health/ready` | Probes. `ready` responde `503` hasta que el consumidor de Kafka entra al grupo |
 
-Las rutas `/api/v1/**` exigen el JWT en el gateway, que reenvía el usuario en `X-User-Id`. Los errores se responden como `application/problem+json`.
+Las rutas `/api/v1/**` exigen el JWT en el gateway, que reenvía el usuario en `X-User-Id`.
+
+### Errores
+
+Siguen el contrato del equipo (`vankoo-docs`, `docs/architecture/error-handling.md`): RFC 9457 con `Content-Type: application/problem+json` y la extensión **`code`**, que es lo único sobre lo que decide un cliente. `title` y `detail` van en inglés y son para quien lee un log o Scalar; el cliente traduce según el `code`. El cuerpo nunca lleva internos: la causa real va al log. El catálogo está en [problem-details.ts](src/shared/interfaces/rest/problem-details.ts).
+
+```json
+{
+  "type": "https://docs.vankoo.dev/errors/device-token-rejected",
+  "title": "Device token rejected",
+  "status": 400,
+  "detail": "Firebase does not recognise the device token. The app must request a new one.",
+  "instance": "/api/v1/device-registrations",
+  "code": "device-token-rejected"
+}
+```
+
+| Caso | Estado | `code` |
+|---|---|---|
+| Firebase no reconoce el token (falso, caducado o de otro proyecto) | 400 | `device-token-rejected` |
+| Cuerpo que no pasa validación (con `errors[]`) | 400 | `validation-failed` |
+| Datos inválidos fuera del cuerpo (un token con formato inválido en la ruta) | 400 | `invalid-request` |
+| JSON mal formado | 400 | `bad-request` |
+| Falta `X-User-Id` (la petición no pasó por el gateway) | 401 | `unauthenticated` |
+| Ruta inexistente | 404 | `not-found` |
+| Firebase, SMTP o Profile Service no responden, o faltan permisos en Firebase | 502 | `bad-gateway` |
+| Cualquier otra cosa | 500 | `internal-error` |
+
+Lo que no está en la tabla responde con el `code` derivado del estado, igual que IAM (`payload-too-large`, por ejemplo).
+
+En `validation-failed`, cada elemento de `errors` dice el campo y la regla rota: `required`, `invalid-format`, `invalid-length` u `out-of-range`. `message` va en inglés y es solo para depurar.
+
+```json
+"errors": [
+  { "field": "deviceToken", "code": "invalid-length", "message": "Too small: expected string to have >=20 characters" },
+  { "field": "platform", "code": "invalid-format", "message": "Invalid option: expected one of \"ANDROID\"|\"IOS\"" }
+]
+```
 
 ## Arquitectura del Microservicio
 

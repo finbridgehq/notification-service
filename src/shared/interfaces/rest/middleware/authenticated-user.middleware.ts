@@ -1,5 +1,5 @@
 import type { RequestHandler, Response } from 'express';
-import { HttpProblem } from '../problem-details';
+import { ApiProblem, HttpProblem } from '../problem-details';
 
 /** El gateway valida el JWT y reenvía el id del usuario en esta cabecera. */
 export const USER_ID_HEADER = 'x-user-id';
@@ -14,13 +14,7 @@ export const USER_ID_HEADER = 'x-user-id';
 export const authenticatedUser: RequestHandler = (req, res, next) => {
   const userId = req.header(USER_ID_HEADER)?.trim();
   if (!userId) {
-    next(
-      new HttpProblem(
-        401,
-        'Unauthorized',
-        'Falta la cabecera X-User-Id: la petición debe pasar por el API Gateway',
-      ),
-    );
+    next(new HttpProblem(ApiProblem.UNAUTHENTICATED));
     return;
   }
   res.locals.userId = userId;

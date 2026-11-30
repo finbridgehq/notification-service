@@ -157,12 +157,24 @@ describe('documentación y errores genéricos', () => {
     expect(response.text).toContain('Vankoo Notification Service');
   });
 
-  it('responde 404 en problem+json', async () => {
+  it('responde 404 not-found en problem+json, con el code derivado del estado', async () => {
     const response = await request(app).get('/no-existe').expect(404);
-    expect(response.body).toMatchObject({
-      type: 'about:blank',
+    expect(response.headers['content-type']).toContain(
+      'application/problem+json',
+    );
+    expect(response.body).toEqual({
+      type: 'https://docs.vankoo.dev/errors/not-found',
+      title: 'Not Found',
       status: 404,
+      detail: 'No route matches GET /no-existe.',
       instance: '/no-existe',
+      code: 'not-found',
     });
+  });
+
+  it('documenta el campo code en el schema ProblemDetails', async () => {
+    const { body } = await request(app).get('/openapi/v1.json').expect(200);
+    const schema = body.components.schemas.ProblemDetails;
+    expect(schema.required).toEqual(expect.arrayContaining(['code']));
   });
 });
