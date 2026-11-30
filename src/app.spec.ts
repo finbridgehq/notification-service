@@ -129,10 +129,17 @@ describe('documentación y errores genéricos', () => {
   it('publica el OpenAPI 3.1 con el gateway como primer server', async () => {
     const { body } = await request(app).get('/openapi/v1.json').expect(200);
     expect(body.openapi).toBe('3.1.0');
-    expect(body.servers[0]).toEqual({
-      url: '/notification',
-      description: 'A través del API Gateway',
-    });
+    // URLs absolutas: el "Send" de Scalar funciona desde el gateway y desde el 3001.
+    expect(body.servers).toEqual([
+      {
+        url: 'http://localhost:8080/notification',
+        description: 'A través del API Gateway (valida el JWT)',
+      },
+      {
+        url: 'http://localhost:3001',
+        description: 'Directo al servicio (sin gateway: X-User-Id a mano)',
+      },
+    ]);
     expect(Object.keys(body.paths as object)).toEqual(
       expect.arrayContaining([
         '/api/v1/device-registrations',

@@ -34,6 +34,8 @@ Todas se validan al arrancar ([env.config.ts](src/shared/infrastructure/config/e
 | `LOG_LEVEL` | `info` | Nivel de pino |
 | `INSTANCE_HOSTNAME` | `localhost` | Host con el que se registra en Eureka |
 | `WEB_APP_URL` | `http://localhost:5173` | Web de la Mype: a donde llevan los botones de los emails |
+| `DOCUMENTATION_GATEWAY_URL` | `http://localhost:8080/notification` | Server "A través del API Gateway" de Scalar |
+| `DOCUMENTATION_SERVER_URL` | `http://localhost:<PORT>` | Server "Directo al servicio" de Scalar |
 | `EUREKA_ENABLED` / `EUREKA_HOST` / `EUREKA_PORT` | `true` / `localhost` / `8761` | Discovery Server |
 | `KAFKA_ENABLED` | `true` | Consumir eventos |
 | `KAFKA_BROKERS` | `localhost:9092` | Brokers separados por coma (en Docker, `kafka-broker:9094`) |
@@ -107,6 +109,8 @@ pnpm lint
 
 - Directo: http://localhost:3001/reference (OpenAPI en `/openapi/v1.json`)
 - Por el gateway: http://localhost:8080/scalar, en "Notification Service"
+
+En los dos Scalar, el server **"A través del API Gateway"** (`DOCUMENTATION_GATEWAY_URL`) es el flujo real: pega el JWT de IAM en `bearerAuth` y el gateway reemplaza `X-User-Id` por el id del token. El server **"Directo al servicio"** (`DOCUMENTATION_SERVER_URL`) se salta el gateway: no valida el token y usa el `X-User-Id` que escribas, así que sirve solo para probar el servicio aislado.
 
 El documento se genera a partir de los mismos schemas de zod que validan las peticiones, así que no se desfasa del código.
 
@@ -222,6 +226,7 @@ La imagen y la configuración ya están listas: `Dockerfile` de dos etapas (usua
 3. **Variables**:
    - `NODE_ENV=production`, `EUREKA_ENABLED=false`, `PUSH_PROVIDER=firebase`, `EMAIL_PROVIDER=smtp`.
    - `PROFILE_SERVICE_URL=http://vankoo-profile-service`, `WEB_APP_URL=<URL del web>`.
+   - `DOCUMENTATION_GATEWAY_URL=<URL pública del gateway>/notification` (el servicio no tiene ingress externo, así que su server directo no sirve desde fuera).
    - Kafka: `KAFKA_ENABLED=false` hasta la fase 2, o los `KAFKA_SASL_*` de Event Hubs.
 4. **Gateway**: `NOTIFICATION_SERVICE_URI` en su Container App y la ruta en `application-azure.yaml`. Ese perfil todavía no existe en el gateway.
 5. **Imagen**: `"notification-service|vankoo-notification-service|Dockerfile"` en `SERVICES` de `scripts/azure/build-push.sh`.

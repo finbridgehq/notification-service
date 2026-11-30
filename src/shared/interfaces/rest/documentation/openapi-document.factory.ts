@@ -11,17 +11,27 @@ export type OpenApiDocument = ReturnType<
   OpenApiGeneratorV31['generateDocument']
 >;
 
+/** @author LiquiLabs */
+export interface OpenApiServers {
+  /** El servicio detrás del API Gateway, p. ej. `http://localhost:8080/notification`. */
+  gatewayUrl: string;
+  /** El servicio directo, p. ej. `http://localhost:3001`. */
+  serverUrl: string;
+}
+
 /**
  * @author LiquiLabs
  * @summary Arma el documento OpenAPI 3.1 a partir de los schemas de zod de cada router.
  *
  * Los mismos schemas validan las peticiones, así que la documentación no se desfasa del
- * código. El primer server es el API Gateway (`/notification`), que es por donde entran
- * las peticiones reales y desde donde Scalar del gateway agrega este documento.
+ * código. Los servers son URLs absolutas para que el "Send" de Scalar funcione igual
+ * desde el Scalar del gateway que desde el propio del servicio. El primero es el API
+ * Gateway, que es por donde entran las peticiones reales.
  */
 export function createOpenApiDocument(
   registrars: OpenApiRegistrar[],
   version: string,
+  servers: OpenApiServers,
 ): OpenApiDocument {
   const registry = new OpenAPIRegistry();
   registry.registerComponent('securitySchemes', 'bearerAuth', {
@@ -41,8 +51,14 @@ export function createOpenApiDocument(
         'Envía notificaciones push (Firebase Cloud Messaging) y email a partir de los eventos de Kafka de la plataforma Vankoo, y registra los dispositivos móviles que deben recibirlas.',
     },
     servers: [
-      { url: '/notification', description: 'A través del API Gateway' },
-      { url: '/', description: 'Directo al servicio (desarrollo local)' },
+      {
+        url: servers.gatewayUrl,
+        description: 'A través del API Gateway (valida el JWT)',
+      },
+      {
+        url: servers.serverUrl,
+        description: 'Directo al servicio (sin gateway: X-User-Id a mano)',
+      },
     ],
   });
 }

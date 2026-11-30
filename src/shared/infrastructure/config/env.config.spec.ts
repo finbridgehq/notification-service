@@ -7,6 +7,10 @@ describe('loadAppConfig', () => {
       nodeEnv: 'development',
       port: 3001,
       webAppUrl: 'http://localhost:5173',
+      documentation: {
+        gatewayUrl: 'http://localhost:8080/notification',
+        serverUrl: 'http://localhost:3001',
+      },
       eureka: { enabled: true, host: 'localhost', port: 8761 },
       kafka: {
         enabled: true,
@@ -30,6 +34,8 @@ describe('loadAppConfig', () => {
       NODE_ENV: 'production',
       PORT: '8080',
       WEB_APP_URL: 'https://app.vankoo.pe/',
+      DOCUMENTATION_GATEWAY_URL: 'https://api.vankoo.pe/notification/',
+      DOCUMENTATION_SERVER_URL: 'https://vankoo-notification-service.internal',
       EUREKA_ENABLED: 'false',
       KAFKA_BROKERS: 'a:9093, b:9093',
       KAFKA_SSL: 'true',
@@ -47,6 +53,10 @@ describe('loadAppConfig', () => {
       PROFILE_SERVICE_URL: 'http://vankoo-profile-service/',
     });
     expect(config.port).toBe(8080);
+    expect(config.documentation).toEqual({
+      gatewayUrl: 'https://api.vankoo.pe/notification',
+      serverUrl: 'https://vankoo-notification-service.internal',
+    });
     expect(config.webAppUrl).toBe('https://app.vankoo.pe');
     expect(config.eureka.enabled).toBe(false);
     expect(config.kafka.brokers).toEqual(['a:9093', 'b:9093']);

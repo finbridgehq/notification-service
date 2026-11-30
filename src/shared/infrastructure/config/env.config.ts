@@ -27,6 +27,13 @@ const envSchema = z
     INSTANCE_HOSTNAME: z.string().min(1).default('localhost'),
     WEB_APP_URL: z.url().default('http://localhost:5173'),
 
+    // URLs que muestra Scalar en "Server". Son las que usa el navegador, así que deben ser
+    // accesibles desde fuera (como documentation.gateway-url y server-url en IAM).
+    DOCUMENTATION_GATEWAY_URL: z
+      .url()
+      .default('http://localhost:8080/notification'),
+    DOCUMENTATION_SERVER_URL: z.url().optional(),
+
     EUREKA_ENABLED: flag(true),
     EUREKA_HOST: z.string().min(1).default('localhost'),
     EUREKA_PORT: z.coerce.number().int().positive().default(8761),
@@ -129,6 +136,7 @@ export interface AppConfig {
   logLevel: string;
   instanceHostname: string;
   webAppUrl: string;
+  documentation: { gatewayUrl: string; serverUrl: string };
   eureka: { enabled: boolean; host: string; port: number };
   kafka: {
     enabled: boolean;
@@ -185,6 +193,12 @@ export function loadAppConfig(
     logLevel: env.LOG_LEVEL,
     instanceHostname: env.INSTANCE_HOSTNAME,
     webAppUrl: env.WEB_APP_URL.replace(/\/+$/, ''),
+    documentation: {
+      gatewayUrl: env.DOCUMENTATION_GATEWAY_URL.replace(/\/+$/, ''),
+      serverUrl: (
+        env.DOCUMENTATION_SERVER_URL ?? `http://localhost:${env.PORT}`
+      ).replace(/\/+$/, ''),
+    },
     eureka: {
       enabled: env.EUREKA_ENABLED,
       host: env.EUREKA_HOST,

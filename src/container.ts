@@ -218,6 +218,7 @@ export function buildContainer(
         registerHealthOpenApi,
       ],
       SERVICE_VERSION,
+      config.documentation,
     ),
   };
 }

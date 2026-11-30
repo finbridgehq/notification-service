@@ -30,7 +30,10 @@ function setUp() {
     deviceCommandService,
     notificationQueryService: {} as INotificationQueryService,
     readinessChecks: [],
-    openApiDocument: createOpenApiDocument([], '1.0.0'),
+    openApiDocument: createOpenApiDocument([], '1.0.0', {
+      gatewayUrl: 'http://localhost:8080/notification',
+      serverUrl: 'http://localhost:3001',
+    }),
   });
   return { app, deviceCommandService };
 }
