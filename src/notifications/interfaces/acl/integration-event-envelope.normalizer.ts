@@ -9,6 +9,8 @@ export interface NormalizedIntegrationEvent {
   eventType: string | null;
   schemaVersion: number | null;
   occurredAt: string | null;
+  /** El agregado del envelope (p. ej. la subasta en Investment); null si el formato no lo trae. */
+  aggregateId?: string | null;
   data: Record<string, unknown>;
 }
 
@@ -57,6 +59,7 @@ export class IntegrationEventEnvelopeNormalizer {
         eventType: asString(value.eventType),
         schemaVersion: asNumber(value.schemaVersion),
         occurredAt: asString(value.occurredAt),
+        aggregateId: asString(value.aggregateId),
         data: value.data,
       };
     }

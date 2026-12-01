@@ -32,3 +32,20 @@ export const AuctionPublishedContract = z.object({
 
 /** @author LiquiLabs */
 export type AuctionPublishedEvent = z.infer<typeof AuctionPublishedContract>;
+
+/**
+ * @author LiquiLabs
+ * @summary `data` de `PartitionAdded`: un inversionista compró una participación.
+ * `investorId` y `currency` son opcionales en v1: los eventos publicados antes de
+ * vankoo-investment-service#29 no los traen, y sin `investorId` no hay a quién avisar.
+ */
+export const PartitionAddedContract = z.object({
+  partitionId: z.string().min(1),
+  investorId: z.string().min(1).nullish(),
+  addedAmount: z.number(),
+  currency: z.string().min(1).nullish(),
+  currentFunding: z.number(),
+});
+
+/** @author LiquiLabs */
+export type PartitionAddedEvent = z.infer<typeof PartitionAddedContract>;

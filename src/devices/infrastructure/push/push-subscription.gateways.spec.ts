@@ -48,17 +48,84 @@ describe('FirebasePushSubscriptionGateway', () => {
     );
   });
 
-  it('traduce un token rechazado por FCM a DomainError', async () => {
+  it.each([
+    'messaging/invalid-argument',
+    // Lo que responde FCM de verdad a un token falso o de otro proyecto.
+    'messaging/invalid-registration-token',
+    'messaging/registration-token-not-registered',
+  ])('traduce %s a DEVICE_TOKEN_REJECTED', async (code) => {
     const subject = gateway({
-      subscribeToTopic: jest
-        .fn()
-        .mockResolvedValue(
-          failure('messaging/registration-token-not-registered'),
-        ),
+      subscribeToTopic: jest.fn().mockResolvedValue(failure(code)),
     });
+    await expect(subject.subscribe(USER, TOKEN)).rejects.toMatchObject({
+      constructor: DomainError,
+      code: 'DEVICE_TOKEN_REJECTED',
+    });
+  });
+
+  it('un permiso que falta es un fallo nuestro: ExternalServiceError y el rol en el log', async () => {
+    const logger = silentLogger();
+    const subject = new FirebasePushSubscriptionGateway(
+      {
+        subscribeToTopic: jest.fn().mockResolvedValue({
+          successCount: 0,
+          failureCount: 1,
+          errors: [
+            {
+              index: 0,
+              error: {
+                code: 'messaging/authentication-error',
+                message: `Permission 'cloudmessaging.topicSubscriptions.create' denied on resource '…/registrations/${TOKEN.value}'.`,
+              },
+            },
+          ],
+        }),
+      } as unknown as Messaging,
+      topicNaming,
+      logger,
+    );
+
+    await expect(subject.subscribe(USER, TOKEN)).rejects.toBeInstanceOf(
+      ExternalServiceError,
+    );
+
+    const logged = JSON.stringify((logger.error as jest.Mock).mock.calls);
+    expect(logged).toContain('cloudmessaging.topicSubscriptions.create');
+    expect(logged).toContain('roles/firebasecloudmessaging.admin');
+    expect(logged).toContain(TOKEN.masked());
+    expect(logged).not.toContain(TOKEN.value);
+  });
+
+  it('deja en el log el mensaje de Firebase de un token rechazado, sin el token completo', async () => {
+    const logger = silentLogger();
+    const subject = new FirebasePushSubscriptionGateway(
+      {
+        subscribeToTopic: jest.fn().mockResolvedValue({
+          successCount: 0,
+          failureCount: 1,
+          errors: [
+            {
+              index: 0,
+              error: {
+                code: 'messaging/invalid-registration-token',
+                message: `Request contains an invalid argument: ${TOKEN.value}`,
+              },
+            },
+          ],
+        }),
+      } as unknown as Messaging,
+      topicNaming,
+      logger,
+    );
+
     await expect(subject.subscribe(USER, TOKEN)).rejects.toBeInstanceOf(
       DomainError,
     );
+
+    const logged = JSON.stringify((logger.warn as jest.Mock).mock.calls);
+    expect(logged).toContain('invalid argument');
+    expect(logged).toContain(TOKEN.masked());
+    expect(logged).not.toContain(TOKEN.value);
   });
 
   it('traduce otros fallos de FCM a ExternalServiceError', async () => {

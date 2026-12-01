@@ -129,10 +129,17 @@ describe('documentación y errores genéricos', () => {
   it('publica el OpenAPI 3.1 con el gateway como primer server', async () => {
     const { body } = await request(app).get('/openapi/v1.json').expect(200);
     expect(body.openapi).toBe('3.1.0');
-    expect(body.servers[0]).toEqual({
-      url: '/notification',
-      description: 'A través del API Gateway',
-    });
+    // URLs absolutas: el "Send" de Scalar funciona desde el gateway y desde el 3001.
+    expect(body.servers).toEqual([
+      {
+        url: 'http://localhost:8080/notification',
+        description: 'A través del API Gateway (valida el JWT)',
+      },
+      {
+        url: 'http://localhost:3001',
+        description: 'Directo al servicio (sin gateway: X-User-Id a mano)',
+      },
+    ]);
     expect(Object.keys(body.paths as object)).toEqual(
       expect.arrayContaining([
         '/api/v1/device-registrations',
@@ -150,12 +157,24 @@ describe('documentación y errores genéricos', () => {
     expect(response.text).toContain('Vankoo Notification Service');
   });
 
-  it('responde 404 en problem+json', async () => {
+  it('responde 404 not-found en problem+json, con el code derivado del estado', async () => {
     const response = await request(app).get('/no-existe').expect(404);
-    expect(response.body).toMatchObject({
-      type: 'about:blank',
+    expect(response.headers['content-type']).toContain(
+      'application/problem+json',
+    );
+    expect(response.body).toEqual({
+      type: 'https://docs.vankoo.dev/errors/not-found',
+      title: 'Not Found',
       status: 404,
+      detail: 'No route matches GET /no-existe.',
       instance: '/no-existe',
+      code: 'not-found',
     });
+  });
+
+  it('documenta el campo code en el schema ProblemDetails', async () => {
+    const { body } = await request(app).get('/openapi/v1.json').expect(200);
+    const schema = body.components.schemas.ProblemDetails;
+    expect(schema.required).toEqual(expect.arrayContaining(['code']));
   });
 });

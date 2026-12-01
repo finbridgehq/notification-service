@@ -6,14 +6,35 @@ import { z } from 'zod';
  */
 export const ProblemDetailsResource = z
   .object({
-    type: z.string().meta({ example: 'about:blank' }),
-    title: z.string().meta({ example: 'Bad Request' }),
+    type: z.string().meta({
+      example: 'https://docs.vankoo.dev/errors/device-token-rejected',
+    }),
+    title: z.string().meta({ example: 'Device token rejected' }),
     status: z.number().int().meta({ example: 400 }),
-    detail: z.string(),
+    detail: z.string().meta({
+      description:
+        'En inglés, para quien lee un log. No se muestra en pantalla.',
+    }),
     instance: z.string().meta({ example: '/api/v1/device-registrations' }),
+    code: z.string().meta({
+      description:
+        'El contrato con los clientes (kebab-case): deciden y traducen según este valor',
+      example: 'device-token-rejected',
+    }),
     errors: z
-      .array(z.object({ field: z.string(), message: z.string() }))
-      .optional(),
+      .array(
+        z.object({
+          field: z.string().meta({ example: 'deviceToken' }),
+          code: z.string().meta({
+            description:
+              'La regla rota: required, invalid-format, invalid-length u out-of-range',
+            example: 'invalid-length',
+          }),
+          message: z.string().optional(),
+        }),
+      )
+      .optional()
+      .meta({ description: 'Solo en 400 validation-failed' }),
   })
   .meta({ id: 'ProblemDetails' });
 

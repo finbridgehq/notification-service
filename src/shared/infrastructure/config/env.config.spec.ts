@@ -7,6 +7,10 @@ describe('loadAppConfig', () => {
       nodeEnv: 'development',
       port: 3001,
       webAppUrl: 'http://localhost:5173',
+      documentation: {
+        gatewayUrl: 'http://localhost:8080/notification',
+        serverUrl: 'http://localhost:3001',
+      },
       eureka: { enabled: true, host: 'localhost', port: 8761 },
       kafka: {
         enabled: true,
@@ -30,6 +34,8 @@ describe('loadAppConfig', () => {
       NODE_ENV: 'production',
       PORT: '8080',
       WEB_APP_URL: 'https://app.vankoo.pe/',
+      DOCUMENTATION_GATEWAY_URL: 'https://api.vankoo.pe/notification/',
+      DOCUMENTATION_SERVER_URL: 'https://vankoo-notification-service.internal',
       EUREKA_ENABLED: 'false',
       KAFKA_BROKERS: 'a:9093, b:9093',
       KAFKA_SSL: 'true',
@@ -47,6 +53,10 @@ describe('loadAppConfig', () => {
       PROFILE_SERVICE_URL: 'http://vankoo-profile-service/',
     });
     expect(config.port).toBe(8080);
+    expect(config.documentation).toEqual({
+      gatewayUrl: 'https://api.vankoo.pe/notification',
+      serverUrl: 'https://vankoo-notification-service.internal',
+    });
     expect(config.webAppUrl).toBe('https://app.vankoo.pe');
     expect(config.eureka.enabled).toBe(false);
     expect(config.kafka.brokers).toEqual(['a:9093', 'b:9093']);
@@ -60,6 +70,20 @@ describe('loadAppConfig', () => {
     );
     expect(config.email).toMatchObject({ user: 'apikey', password: 'pass' });
     expect(config.profileService.url).toBe('http://vankoo-profile-service');
+  });
+
+  it('configura Azure Communication Services con su cadena de conexión', () => {
+    const config = loadAppConfig({
+      EMAIL_PROVIDER: 'acs',
+      ACS_CONNECTION_STRING:
+        'endpoint=https://vankoo-acs.unitedstates.communication.azure.com/;accesskey=abc==',
+      MAIL_FROM: 'Vankoo <DoNotReply@abc.azurecomm.net>',
+    });
+    expect(config.email.provider).toBe('acs');
+    expect(config.email.acs).toEqual({
+      endpoint: 'https://vankoo-acs.unitedstates.communication.azure.com/',
+      accessKey: 'abc==',
+    });
   });
 
   it.each([
@@ -82,6 +106,11 @@ describe('loadAppConfig', () => {
       'credenciales de Firebase incompletas',
       { FIREBASE_PROJECT_ID: 'vankoo' },
       'FIREBASE_PROJECT_ID',
+    ],
+    [
+      'ACS sin cadena de conexión',
+      { EMAIL_PROVIDER: 'acs' },
+      'ACS_CONNECTION_STRING',
     ],
     ['un booleano mal escrito', { KAFKA_ENABLED: 'yes' }, 'KAFKA_ENABLED'],
     ['un puerto que no es número', { PORT: 'abc' }, 'PORT'],
